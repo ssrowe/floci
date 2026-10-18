@@ -467,7 +467,7 @@ class SamTransformProcessor {
         if ("AWSLambdaBasicExecutionRole".equals(policy)) {
             return;
         }
-        String path = io.github.hectorvent.floci.services.iam.AwsManagedPolicies.pathOf(policy);
+        String path = io.floci.aws.services.iam.AwsManagedPolicies.pathOf(policy);
         if (path == null) {
             managedPolicies.add(policy);
             return;

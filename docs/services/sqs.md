@@ -89,6 +89,8 @@ Out-of-range, malformed, and overflowing values return `InvalidParameterValue`
 without receiving a message or changing its receive count or visibility. Both
 the JSON and Query protocols enforce this limit.
 
+In the query protocol, `ReceiveMessage` reads each name list under the singular or the plural name, bare or indexed, as SQS does: `MessageAttributeName`, `MessageAttributeName.1`, `MessageAttributeNames` and `MessageAttributeNames.1` all name a message attribute, and the same holds for `AttributeName` and `MessageSystemAttributeName`. A bare value is one name and is not split on commas.
+
 ```bash
 # Enable long polling for every consumer of the queue
 aws sqs set-queue-attributes \
