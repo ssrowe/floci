@@ -2008,6 +2008,8 @@ class SamTransformProcessor {
         switch (eventType) {
             case "SQS", "Kinesis", "DynamoDB" ->
                     expandEventSourceMapping(functionLogicalId, eventName, eventProps, resources);
+            case "EventBridgeRule" ->
+                    expandEventBridgeRule(functionLogicalId, eventName, eventProps, resources);
             case "Api" ->
                     LOG.debugv("SAM Api event for {0}.{1} — handled by Api resource",
                             functionLogicalId, eventName);
@@ -2018,6 +2020,67 @@ class SamTransformProcessor {
                     LOG.debugv("SAM event type {0} for {1}.{2} not expanded",
                             eventType, functionLogicalId, eventName);
         }
+    }
+
+    /**
+     * Mirrors SAM's EventBridgeRule event source: a rule named {@code <Function><Event>} on the
+     * given bus with the function as its only target, and the permission EventBridge needs to
+     * invoke it.
+     */
+    private void expandEventBridgeRule(String functionLogicalId, String eventName,
+                                       JsonNode eventProps, ObjectNode resources) {
+        String ruleLogicalId = functionLogicalId + eventName;
+
+        ObjectNode ruleProps = objectMapper.createObjectNode();
+        copyIfPresent(eventProps, "EventBusName", ruleProps);
+        JsonNode pattern = eventProps.path("Pattern");
+        if (!pattern.isMissingNode()) {
+            ruleProps.set("EventPattern", pattern.deepCopy());
+        }
+        JsonNode ruleName = eventProps.path("RuleName");
+        if (!ruleName.isMissingNode()) {
+            ruleProps.set("Name", ruleName.deepCopy());
+        }
+        copyIfPresent(eventProps, "Description", ruleProps);
+        JsonNode state = eventProps.path("State");
+        JsonNode enabled = eventProps.path("Enabled");
+        if (!state.isMissingNode()) {
+            ruleProps.set("State", state.deepCopy());
+        } else if (enabled.isBoolean()) {
+            ruleProps.put("State", enabled.asBoolean() ? "ENABLED" : "DISABLED");
+        }
+
+        ObjectNode target = objectMapper.createObjectNode();
+        target.set("Arn", getAtt(functionLogicalId, "Arn"));
+        JsonNode targetId = eventProps.path("Target").path("Id");
+        if (targetId.isMissingNode()) {
+            target.put("Id", ruleLogicalId + "LambdaTarget");
+        } else {
+            target.set("Id", targetId.deepCopy());
+        }
+        copyIfPresent(eventProps, "Input", target);
+        copyIfPresent(eventProps, "InputPath", target);
+        copyIfPresent(eventProps, "InputTransformer", target);
+        copyIfPresent(eventProps, "DeadLetterConfig", target);
+        copyIfPresent(eventProps, "RetryPolicy", target);
+        ArrayNode targets = objectMapper.createArrayNode();
+        targets.add(target);
+        ruleProps.set("Targets", targets);
+
+        ObjectNode ruleDef = objectMapper.createObjectNode();
+        ruleDef.put("Type", "AWS::Events::Rule");
+        ruleDef.set("Properties", ruleProps);
+        resources.set(ruleLogicalId, ruleDef);
+
+        ObjectNode permProps = objectMapper.createObjectNode();
+        permProps.put("Action", "lambda:InvokeFunction");
+        permProps.set("FunctionName", ref(functionLogicalId));
+        permProps.put("Principal", ServicePrincipals.of("events"));
+        permProps.set("SourceArn", getAtt(ruleLogicalId, "Arn"));
+        ObjectNode perm = objectMapper.createObjectNode();
+        perm.put("Type", "AWS::Lambda::Permission");
+        perm.set("Properties", permProps);
+        resources.set(ruleLogicalId + "Permission", perm);
     }
 
     private void expandEventSourceMapping(String functionLogicalId, String eventName,

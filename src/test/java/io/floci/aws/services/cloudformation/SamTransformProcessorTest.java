@@ -1670,6 +1670,55 @@ class SamTransformProcessorTest {
     }
 
     @Test
+    void expandSamTemplate_functionWithEventBridgeRuleEvent() throws Exception {
+        JsonNode template = objectMapper.readTree("""
+            {
+              "Transform": "AWS::Serverless-2016-10-31",
+              "Resources": {
+                "MyFunc": {
+                  "Type": "AWS::Serverless::Function",
+                  "Properties": {
+                    "Handler": "index.handler",
+                    "Runtime": "nodejs20.x",
+                    "InlineCode": "code",
+                    "Events": {
+                      "Incoming": {
+                        "Type": "EventBridgeRule",
+                        "Properties": {
+                          "EventBusName": {"Fn::ImportValue": "bus-name"},
+                          "Pattern": {"detail-type": ["incomingMessage"]},
+                          "DeadLetterConfig": {"Arn": "arn:aws:sqs:us-east-1:123456789012:dlq"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        JsonNode resources = processor.expandSamTemplate(template).path("Resources");
+
+        JsonNode rule = resources.path("MyFuncIncoming");
+        assertEquals("AWS::Events::Rule", rule.path("Type").asText());
+        JsonNode ruleProps = rule.path("Properties");
+        assertEquals("bus-name", ruleProps.path("EventBusName").path("Fn::ImportValue").asText());
+        assertEquals("incomingMessage", ruleProps.path("EventPattern").path("detail-type").get(0).asText());
+        JsonNode target = ruleProps.path("Targets").get(0);
+        assertEquals("MyFuncIncomingLambdaTarget", target.path("Id").asText());
+        assertEquals("MyFunc", target.path("Arn").path("Fn::GetAtt").get(0).asText());
+        assertEquals("arn:aws:sqs:us-east-1:123456789012:dlq",
+                target.path("DeadLetterConfig").path("Arn").asText());
+
+        JsonNode permProps = resources.path("MyFuncIncomingPermission").path("Properties");
+        assertEquals("AWS::Lambda::Permission",
+                resources.path("MyFuncIncomingPermission").path("Type").asText());
+        assertEquals("MyFunc", permProps.path("FunctionName").path("Ref").asText());
+        assertEquals("events.amazonaws.com", permProps.path("Principal").asText());
+        assertEquals("MyFuncIncoming", permProps.path("SourceArn").path("Fn::GetAtt").get(0).asText());
+    }
+
+    @Test
     void expandSamTemplate_generatesImplicitApiFromApiEvents() throws Exception {
         // Functions with Api events and no explicit RestApiId must produce a full implicit REST API.
         JsonNode template = objectMapper.readTree("""
