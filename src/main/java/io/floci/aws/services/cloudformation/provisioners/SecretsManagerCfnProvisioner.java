@@ -261,9 +261,9 @@ public class SecretsManagerCfnProvisioner implements CfnResourceProvisioner {
 
         // SecretString takes precedence when explicitly set
         String secretString = ctx.resolveOptional(props, "SecretString");
-        JsonNode genNode = props.get("GenerateSecretString");
+        JsonNode genNode = generateSecretStringNode(props, ctx);
 
-        if (secretString != null && genNode != null && !genNode.isNull()) {
+        if (secretString != null && genNode != null) {
             throw new AwsException("ValidationError",
                     "You can't specify both SecretString and GenerateSecretString", 400);
         }
@@ -272,7 +272,7 @@ public class SecretsManagerCfnProvisioner implements CfnResourceProvisioner {
             return secretString;
         }
 
-        if (genNode != null && !genNode.isNull()) {
+        if (genNode != null) {
             return generateSecretString(genNode);
         }
 

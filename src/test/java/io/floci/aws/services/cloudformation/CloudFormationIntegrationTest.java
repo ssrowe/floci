@@ -3632,6 +3632,62 @@ class CloudFormationIntegrationTest {
     }
 
     @Test
+    void createStack_secretWithGenerateSecretString_subTemplateResolvedOnCreate() {
+        String template = """
+            {
+              "Parameters": {
+                "ClientName": { "Type": "String" }
+              },
+              "Resources": {
+                "MySecret": {
+                  "Type": "AWS::SecretsManager::Secret",
+                  "Properties": {
+                    "Name": "cfn-gen-sub-template",
+                    "GenerateSecretString": {
+                      "SecretStringTemplate": { "Fn::Sub": "{\\"clientId\\": \\"${ClientName}\\"}" },
+                      "GenerateStringKey": "clientSecret",
+                      "PasswordLength": 48,
+                      "ExcludePunctuation": true
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        given()
+            .contentType("application/x-www-form-urlencoded")
+            .formParam("Action", "CreateStack")
+            .formParam("StackName", "gen-secret-sub-tpl")
+            .formParam("TemplateBody", template)
+            .formParam("Parameters.member.1.ParameterKey", "ClientName")
+            .formParam("Parameters.member.1.ParameterValue", "bridge-client")
+        .when()
+            .post("/")
+        .then()
+            .statusCode(200);
+        CfnStackWaits.awaitStatus("gen-secret-sub-tpl", "CREATE_COMPLETE");
+
+        String body = given()
+            .header("X-Amz-Target", "secretsmanager.GetSecretValue")
+            .contentType(SM_CONTENT_TYPE)
+            .body("{\"SecretId\": \"cfn-gen-sub-template\"}")
+        .when()
+            .post("/")
+        .then()
+            .statusCode(200)
+            .extract().asString();
+
+        try {
+            JsonNode secretJson = OBJECT_MAPPER.readTree(OBJECT_MAPPER.readTree(body).get("SecretString").asText());
+            assertThat(secretJson.get("clientId").asText(), equalTo("bridge-client"));
+            assertThat(secretJson.get("clientSecret").asText().length(), equalTo(48));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Test
     void createStack_secretWithDescription() {
         String template = """
             {
