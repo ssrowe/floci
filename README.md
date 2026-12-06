@@ -1,4 +1,4 @@
-> **Fork of [floci-io/floci](https://github.com/floci-io/floci) 2.3.0** with fixes for API Gateway HTTP API events, VTL and CORS, the SAM transform (HttpApi CORS, managed policy names, state machine roles) and Pinpoint SMS v2 `SendTextMessage`. Image: `ghcr.io/ssrowe/floci`.
+> **Fork of [floci-io/floci](https://github.com/floci-io/floci) 2.6.0** with fixes for API Gateway (HTTP API v2 events without a body, hyphenated VTL override keys, empty objects in REST REQUEST authorizer events, path-style S3 and SQS integrations), SQS `ReceiveMessage` name lists, the SAM transform (HttpApi CORS, managed policy names, state machine roles, `EventBridgeRule` events) and Pinpoint SMS v2 `SendTextMessage`. Image: `ghcr.io/ssrowe/floci`.
 
 <p align="center">
   <img src="docs/assets/floci-black.svg#gh-light-mode-only" alt="Floci" width="500" />

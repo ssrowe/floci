@@ -4,7 +4,7 @@ name: Fork image
 
 on:
   push:
-    branches: [cw/2.3.0]
+    branches: [cw/2.6.0]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/ssrowe/floci
-  VERSION: 2.3.0-cw.1
+  VERSION: 2.6.0-cw.1
 
 jobs:
   native:
@@ -24,8 +24,10 @@ jobs:
     strategy:
       matrix:
         include:
+          # Pinned, as upstream pins it: built on ubuntu-26.04 the binary asks glibc for
+          # x86-64-v3 whatever -march says, and no longer starts on x86-64-v2 CPUs.
           - arch: amd64
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
             args: -march=x86-64-v2,-H:-AOTSingleCallsiteInline
           - arch: arm64
             runner: ubuntu-24.04-arm
