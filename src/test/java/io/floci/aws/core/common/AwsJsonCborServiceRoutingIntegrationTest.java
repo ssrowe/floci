@@ -33,7 +33,7 @@ class AwsJsonCborServiceRoutingIntegrationTest {
     private static final Set<String> JSON_1_0_SERVICES = Set.of(
             "dynamodb", "sqs", "sns", "states", "swf", "monitoring", "paymentcryptography",
             "cloudcontrol", "network-firewall", "verifiedpermissions", "bcm-pricing-calculator",
-            "timestream-influxdb");
+            "timestream-influxdb", "sms-voice");
     private static final Map<String, Operation> OPERATIONS = Map.ofEntries(
             operation("ssm", "DescribeParameters"),
             operation("sqs", "ListQueues"),
@@ -101,7 +101,8 @@ class AwsJsonCborServiceRoutingIntegrationTest {
             operation("servicecatalog", "ListPortfolios"),
             operation("verifiedpermissions", "ListPolicyStores", "{\"maxResults\":10}"),
             operation("marketplace", "GetEntitlements", "{\"ProductCode\":\"cbor-routing-test\"}"),
-            operation("dms", "DescribeReplicationInstances"));
+            operation("dms", "DescribeReplicationInstances"),
+            Map.entry("sms-voice", new Operation("SendTextMessage", "{}", 400)));
 
     @Inject
     ResolvedServiceCatalog catalog;

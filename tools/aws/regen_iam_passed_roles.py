@@ -129,6 +129,7 @@ NOT_COVERED = {
     "mq": "REST routes no rule maps yet",
     "quicksight": "metadata-only REST subset; role passing and iam:PassRole checks are not implemented",
     "rum": "REST routes no rule maps yet",
+    "sms-voice": "only SendTextMessage is served, which passes no role",
 }
 
 # A member that names a role: Role, RoleArn, RoleName, their plurals, and an Update or Override of one.

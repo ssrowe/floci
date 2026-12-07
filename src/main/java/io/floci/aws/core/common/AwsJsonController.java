@@ -264,6 +264,9 @@ public class AwsJsonController {
         if (!"SendTextMessage".equals(action)) {
             return null;
         }
+        if (request.path("DestinationPhoneNumber").asText().isBlank()) {
+            throw new AwsException("ValidationException", "DestinationPhoneNumber is required", 400);
+        }
         String messageId = java.util.UUID.randomUUID().toString();
         LOG.infov("SMS not delivered, to {0} from {1}, MessageId {2}: {3}",
                 request.path("DestinationPhoneNumber").asText(), request.path("OriginationIdentity").asText(),

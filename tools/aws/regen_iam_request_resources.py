@@ -705,6 +705,7 @@ NOT_COVERED: dict[str, str] = {
                       "requests name it by its id alone; and AppRegistry's applications and attribute groups are "
                       "named in the path",
     "signin": _REST,
+    "sms-voice": "only SendTextMessage is served, and its resources are not read yet",
     "ssmmessages": "channel routes authorise agent and client resources directly rather than through generated request mappings",
     "sso-oauth": _REST,
     "swf": "not read yet: the Service Reference gives a domain's ARN no Region, `swf::<account>:/domain/<name>`, "

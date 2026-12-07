@@ -142,6 +142,7 @@ NOT_COVERED = {
     "rum": _NO_ROUTES,
     "s3": "authorized by route; S3 checks s3:PutObjectTagging for an object it creates with tags itself",
     "servicecatalog": "its operations that tag are AppRegistry's, whose REST routes no rule maps yet",
+    "sms-voice": "only SendTextMessage is served, which creates nothing to tag",
 }
 
 # An action that adds tags, among those the reference marks as only tagging.
