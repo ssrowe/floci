@@ -390,8 +390,10 @@ describe('API Gateway v1 — execute-api data plane', () => {
       expect(pp.id).toBe('42');
     });
 
-    it('should include stageVariables as null', () => {
-      expect(receivedEvent.stageVariables).toBeNull();
+    // API Gateway sends empty objects in a REQUEST authorizer event, unlike a proxy event,
+    // and strict parsers such as Powertools reject null there.
+    it('should include stageVariables as an empty object', () => {
+      expect(receivedEvent.stageVariables).toEqual({});
     });
 
     it('should include a requestContext with requestId', () => {
@@ -453,15 +455,15 @@ describe('API Gateway v1 — execute-api data plane', () => {
   });
 
   describe('REQUEST authorizer — no query params', () => {
-    it('should set queryStringParameters to null when no query string is present', async () => {
+    it('should set queryStringParameters to an empty object when no query string is present', async () => {
       const res = await executeApi(apiId, 'prod', '/items/99', {
         headers: { Authorization: 'Bearer test' },
       });
       expect(res.status).toBe(200);
       const body = await res.json() as { authorizer: { receivedEvent: string } };
       const event = JSON.parse(body.authorizer.receivedEvent) as Record<string, unknown>;
-      expect(event.queryStringParameters).toBeNull();
-      expect(event.multiValueQueryStringParameters).toBeNull();
+      expect(event.queryStringParameters).toEqual({});
+      expect(event.multiValueQueryStringParameters).toEqual({});
     });
   });
 
