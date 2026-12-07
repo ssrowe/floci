@@ -488,11 +488,12 @@ class EmbeddedDnsServerTest {
         DnsAnswer answer = dns.planQuery("missing.team.floci.localhost", CLIENT, MY_IP, 1).answer().orElseThrow();
 
         assertEquals(3, answer.responseCode());
-        assertEquals("team.floci.localhost", answer.authority().name());
+        assertEquals("team.floci.localhost.", answer.authority().name());
     }
 
+    // Names its authority fully qualified, with the final dot, as Route 53 does.
     private static DnsRecordSource zoneWithoutRecords(String zone) {
-        DnsAnswer nxDomain = DnsAnswer.nxDomain().withAuthority(zone,
+        DnsAnswer nxDomain = DnsAnswer.nxDomain().withAuthority(zone + ".",
                 new DnsRecord.Soa("ns.example. host.example. 1 7200 900 1209600 30"), 900);
         return new DnsRecordSource() {
             @Override

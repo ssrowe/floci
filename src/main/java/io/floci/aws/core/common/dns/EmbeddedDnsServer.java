@@ -503,15 +503,20 @@ public class EmbeddedDnsServer {
         if (answer.responseCode() != 3 || answer.authority() == null || name == null) {
             return false;
         }
-        String lowerName = name.toLowerCase();
-        String zone = answer.authority().name().toLowerCase();
+        // Route 53 names the zone fully qualified, with its final dot.
+        String lowerName = withoutFinalDot(name.toLowerCase());
+        String zone = withoutFinalDot(answer.authority().name().toLowerCase());
         for (String suffix : ownSuffixes) {
-            String s = suffix.toLowerCase();
+            String s = withoutFinalDot(suffix.toLowerCase());
             if (DomainNames.isWithin(lowerName, s) && DomainNames.isWithin(s, zone)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static String withoutFinalDot(String name) {
+        return name.endsWith(".") ? name.substring(0, name.length() - 1) : name;
     }
 
     private Optional<DnsAnswer> resolveEmulatorName(String name, String myIp, int type) {
