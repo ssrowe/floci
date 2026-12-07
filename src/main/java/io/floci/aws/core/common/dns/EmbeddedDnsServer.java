@@ -114,6 +114,9 @@ public class EmbeddedDnsServer {
 
     private volatile String serverIp;
     private final SequencedSet<String> suffixes = new LinkedHashSet<>();
+    // The suffixes above without the AWS endpoint ones spoof-aws-endpoints adds: names that are
+    // Floci's own whatever a stored zone above them holds.
+    private final SequencedSet<String> ownSuffixes = new LinkedHashSet<>();
     private volatile List<String> upstreamDnsServers = List.of();
     private volatile WorkerExecutor forwardPool;
     // Held as the Iterable a CDI Instance already is, so iterating resolves the beans lazily on
@@ -161,6 +164,7 @@ public class EmbeddedDnsServer {
                       Iterable<DnsClientVpcSource> clientVpcSources) {
         this.suffixes.addAll(BUILTIN_SUFFIXES);
         this.suffixes.addAll(suffixes);
+        this.ownSuffixes.addAll(this.suffixes);
         this.recordSources = recordSources;
         this.forwardingRuleSources = forwardingRuleSources;
         this.clientVpcSources = clientVpcSources;
@@ -206,12 +210,17 @@ public class EmbeddedDnsServer {
      * and, with {@code floci.dns.spoof-aws-endpoints}, every AWS endpoint suffix.
      */
     public static SequencedSet<String> emulatorSuffixes(EmulatorConfig config) {
-        SequencedSet<String> suffixes = new LinkedHashSet<>(BUILTIN_SUFFIXES);
-        config.hostname().ifPresent(suffixes::add);
-        LocalStackParity.withDnsSuffixes(config.dns().extraSuffixes()).ifPresent(suffixes::addAll);
+        SequencedSet<String> suffixes = ownSuffixes(config);
         if (config.dns().spoofAwsEndpoints()) {
             suffixes.addAll(TlsConfigSource.awsEndpointSuffixes());
         }
+        return suffixes;
+    }
+
+    private static SequencedSet<String> ownSuffixes(EmulatorConfig config) {
+        SequencedSet<String> suffixes = new LinkedHashSet<>(BUILTIN_SUFFIXES);
+        config.hostname().ifPresent(suffixes::add);
+        LocalStackParity.withDnsSuffixes(config.dns().extraSuffixes()).ifPresent(suffixes::addAll);
         return suffixes;
     }
 
@@ -219,6 +228,7 @@ public class EmbeddedDnsServer {
         upstreamDnsServers = composeUpstreams(readResolvConfNameservers(), config.dns().containerFallbackServers());
 
         suffixes.addAll(emulatorSuffixes(config));
+        ownSuffixes.addAll(ownSuffixes(config));
         if (config.dns().spoofAwsEndpoints() && shouldWarnSpoofInvisibleToTls(true,
                 TlsConfigSource.tlsEnabledVisibleToTls(), TlsConfigSource.spoofAwsEndpointsVisibleToTls())) {
             LOG.warnv("floci.dns.spoof-aws-endpoints is set in application config but the TLS certificate only reads it from FLOCI_DNS_SPOOF_AWS_ENDPOINTS or -Dfloci.dns.spoof-aws-endpoints; https:// calls to {0} will fail the handshake until it is set there.", TlsConfigSource.awsEndpointSuffixes());
@@ -475,8 +485,33 @@ public class EmbeddedDnsServer {
                 && stored.filter(answer -> answer.responseCode() == 5).isPresent()) {
             return QueryPlan.answering(emulatorName.orElseThrow());
         }
+        if (standardQuery && (type == 1 || type == 28)
+                && stored.filter(answer -> zoneAboveOwnNameLacksIt(name, answer)).isPresent()) {
+            return QueryPlan.answering(emulatorName.orElseThrow());
+        }
         return stored.or(() -> resolveFromRecordSources(name, type, false, myIp, origin))
                 .map(QueryPlan::answering).orElse(QueryPlan.UPSTREAM);
+    }
+
+    /**
+     * Whether a stored zone at or above one of Floci's own names, such as a "localhost" zone over
+     * a floci.hostname of floci.localhost, answered NXDOMAIN for that name or one under it. The
+     * zone holds no record for the name, so the name is still the emulator's. A zone created
+     * under an own suffix keeps answering for the names inside it.
+     */
+    private boolean zoneAboveOwnNameLacksIt(String name, DnsAnswer answer) {
+        if (answer.responseCode() != 3 || answer.authority() == null || name == null) {
+            return false;
+        }
+        String lowerName = name.toLowerCase();
+        String zone = answer.authority().name().toLowerCase();
+        for (String suffix : ownSuffixes) {
+            String s = suffix.toLowerCase();
+            if (DomainNames.isWithin(lowerName, s) && DomainNames.isWithin(s, zone)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Optional<DnsAnswer> resolveEmulatorName(String name, String myIp, int type) {

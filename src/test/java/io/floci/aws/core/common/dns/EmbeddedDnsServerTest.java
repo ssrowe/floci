@@ -466,6 +466,48 @@ class EmbeddedDnsServerTest {
     }
 
     @Test
+    void planQuery_answersTheConfiguredHostnameThatAStoredZoneAboveItLacks() {
+        EmbeddedDnsServer dns = new EmbeddedDnsServer(List.of("floci.localhost"),
+                List.of(zoneWithoutRecords("localhost")));
+
+        assertEquals(List.of(MY_IP),
+                dns.planQuery("floci.localhost", CLIENT, MY_IP, 1).answer().orElseThrow().addresses());
+        assertEquals(List.of(MY_IP),
+                dns.planQuery("bucket.floci.localhost", CLIENT, MY_IP, 1).answer().orElseThrow().addresses());
+        assertEquals(DnsAnswer.noData(),
+                dns.planQuery("floci.localhost", CLIENT, MY_IP, 28).answer().orElseThrow());
+        assertEquals(3, dns.planQuery("api.localhost", CLIENT, MY_IP, 1).answer().orElseThrow().responseCode());
+        assertEquals(3, dns.planQuery("floci.localhost", CLIENT, MY_IP, 16).answer().orElseThrow().responseCode());
+    }
+
+    @Test
+    void planQuery_keepsTheNegativeAnswerOfAStoredZoneUnderAnOwnSuffix() {
+        EmbeddedDnsServer dns = new EmbeddedDnsServer(List.of("floci.localhost"),
+                List.of(zoneWithoutRecords("team.floci.localhost")));
+
+        DnsAnswer answer = dns.planQuery("missing.team.floci.localhost", CLIENT, MY_IP, 1).answer().orElseThrow();
+
+        assertEquals(3, answer.responseCode());
+        assertEquals("team.floci.localhost", answer.authority().name());
+    }
+
+    private static DnsRecordSource zoneWithoutRecords(String zone) {
+        DnsAnswer nxDomain = DnsAnswer.nxDomain().withAuthority(zone,
+                new DnsRecord.Soa("ns.example. host.example. 1 7200 900 1209600 30"), 900);
+        return new DnsRecordSource() {
+            @Override
+            public Optional<DnsAnswer> resolveAuthoritative(String name, int type) {
+                return name.equals(zone) || name.endsWith("." + zone) ? Optional.of(nxDomain) : Optional.empty();
+            }
+
+            @Override
+            public Optional<DnsAnswer> resolveIpv4(String name) {
+                return Optional.empty();
+            }
+        };
+    }
+
+    @Test
     void planQuery_keepsResolvingWhenARuleSourceThrows() {
         DnsForwardingRuleSource failing = (accountId, region, vpcId) -> {
             throw new IllegalStateException("storage is down");
